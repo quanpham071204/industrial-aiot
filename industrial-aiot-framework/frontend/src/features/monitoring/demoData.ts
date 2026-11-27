@@ -25,6 +25,16 @@ const events: IndustrialEvent[] = [
     evidence_clip: null,
   },
   {
+    event_id: "cam01-20261023T110312-a7b8c9",
+    source_id: "cam01",
+    event_type: "overflow",
+    occurred_at: at(1),
+    created_at: at(1),
+    result: { zone_id: "tray_front", changed_ratio: 0.32, on_ratio: 0.15 },
+    evidence_path: null,
+    evidence_clip: null,
+  },
+  {
     event_id: "cam02-20261023T105512-c4d5e6",
     source_id: "cam02",
     event_type: "source_offline",
@@ -104,6 +114,28 @@ const observations: Record<string, Observation> = {
     ],
     infer_ms: 46.9,
     latency_ms: 49.6,
+    foam_coverage: {
+      status: "ok",
+      foam_coverage_pct: 94.3,
+      raw_pct: 96.6,
+      calibrated: true,
+      updated_at: at(0),
+    },
+    analyzers: {
+      foam_coverage: {
+        status: "ok",
+        foam_coverage_pct: 94.3,
+        raw_pct: 96.6,
+        calibrated: true,
+        updated_at: at(0),
+      },
+      overflow: {
+        status: "ok",
+        zone_id: "tray_front",
+        active: true,
+        changed_ratio: 0.32,
+      },
+    },
   },
   cam02: {
     source_id: "cam02",

@@ -87,6 +87,7 @@ function EventDetailsContent({ event, onClose, demoMode }: Required<EventDetails
   const clipStatus = current.clip_status ?? (current.evidence_clip ? "ready" : "none");
   const imageUrl = evidenceUrl(current.evidence_path);
   const clipUrl = evidenceUrl(current.evidence_clip);
+  const overflow = current.event_type === "overflow";
   return (
     <div className="dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <section ref={dialog} tabIndex={-1} className="event-dialog" role="dialog" aria-modal="true" aria-labelledby="event-dialog-title">
@@ -96,8 +97,19 @@ function EventDetailsContent({ event, onClose, demoMode }: Required<EventDetails
         <dl className="detail-grid">
           <div><dt>Mã sự kiện</dt><dd>{current.event_id}</dd></div><div><dt>Camera</dt><dd>{current.source_id}</dd></div>
           <div><dt>Thời điểm ghi nhận</dt><dd>{formatDateTime(current.occurred_at)}</dd></div><div><dt>Thời điểm lưu</dt><dd>{formatDateTime(current.created_at)}</dd></div>
-          <div><dt>Vùng cấm</dt><dd>{String(current.result.zone_id ?? "—")}</dd></div><div><dt>ID đối tượng</dt><dd>{current.result.track_id == null ? "—" : `#${current.result.track_id}`}</dd></div>
-          <div><dt>Thời gian trong vùng</dt><dd>{current.result.dwell_s == null ? "—" : `${current.result.dwell_s} giây`}</dd></div>
+          {overflow ? <>
+            <div><dt>Vùng tràn</dt><dd>{String(current.result.zone_id ?? "—")}</dd></div>
+            <div><dt>Vùng thay đổi</dt><dd>{typeof current.result.changed_ratio === "number"
+              && current.result.changed_ratio >= 0 && current.result.changed_ratio <= 1
+              ? `${(current.result.changed_ratio * 100).toFixed(1)}%` : "—"}</dd></div>
+            <div><dt>Ngưỡng cảnh báo</dt><dd>{typeof current.result.on_ratio === "number"
+              && current.result.on_ratio >= 0 && current.result.on_ratio <= 1
+              ? `${(current.result.on_ratio * 100).toFixed(1)}%` : "—"}</dd></div>
+          </> : <>
+            <div><dt>Vùng cấm</dt><dd>{String(current.result.zone_id ?? "—")}</dd></div>
+            <div><dt>ID đối tượng</dt><dd>{current.result.track_id == null ? "—" : `#${current.result.track_id}`}</dd></div>
+            <div><dt>Thời gian trong vùng</dt><dd>{current.result.dwell_s == null ? "—" : `${current.result.dwell_s} giây`}</dd></div>
+          </>}
         </dl>
         <h3 className="section-title">Ảnh bằng chứng</h3>
         {imageStatus === "ready" && imageUrl ? <EvidenceImage key={`${imageUrl}-${refresh}`} url={imageUrl} eventId={current.event_id} />

@@ -19,7 +19,7 @@ export interface ValidationResult {
 
 const EVENT_FIELDS = ["event_id", "source_id", "event_type", "occurred_at", "created_at", "result"];
 const SENSOR_FIELDS = ["source_id", "measured_at", "received_at", "quality"];
-const EVENT_TYPES = new Set(["zone_intrusion", "source_offline", "source_recovered", "source_ended"]);
+const EVENT_TYPES = new Set(["zone_intrusion", "overflow", "source_offline", "source_recovered", "source_ended"]);
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_ROWS = 50_000;
