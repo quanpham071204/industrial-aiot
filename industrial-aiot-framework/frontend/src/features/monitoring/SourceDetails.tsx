@@ -29,6 +29,25 @@ export default function SourceDetails({ source, observation, data, updatedAt, no
   const imageUrl = !demoMode && validObservation && updatedAt.observations !== undefined
     ? snapshotUrl(source.source_id, updatedAt.observations) : null;
   const showHealth = (value: number) => healthStale ? "—" : value.toLocaleString("vi-VN");
+  const foamCoverage = validObservation ? observation?.foam_coverage : undefined;
+  const foamPct = foamCoverage?.foam_coverage_pct;
+  const foamPctValid = foamCoverage?.status === "ok"
+    && typeof foamPct === "number" && foamPct >= 0 && foamPct <= 100;
+  const foamLabel = foamCoverage?.status === "calibrating"
+    ? "Đang hiệu chuẩn"
+    : foamPctValid ? `${foamPct.toFixed(1)}%` : "Không rõ";
+  const overflow = validObservation ? observation?.analyzers?.overflow : undefined;
+  const overflowReady = overflow?.status === "ok" && typeof overflow.active === "boolean";
+  const overflowLabel = overflow?.status === "learning"
+    ? "Đang học vùng"
+    : overflowReady ? overflow.active ? "Tràn bể" : "Không phát hiện tràn" : "Không rõ";
+  const overflowTone = overflow?.status === "learning" ? "warning"
+    : overflowReady && overflow.active ? "danger" : "neutral";
+  const changedPct = overflow?.status === "ok"
+    && typeof overflow.changed_ratio === "number"
+    && overflow.changed_ratio >= 0 && overflow.changed_ratio <= 1
+    ? `${(overflow.changed_ratio * 100).toFixed(1)}% vùng thay đổi`
+    : null;
 
   return (
     <section className="panel camera-detail-panel" aria-label={`Chi tiết camera ${source.source_id}`}>
@@ -53,6 +72,22 @@ export default function SourceDetails({ source, observation, data, updatedAt, no
             <div><dt>Khung hình bị bỏ</dt><dd>{showHealth(source.frames_dropped)}</dd></div>
             <div><dt>Lần kết nối lại</dt><dd>{showHealth(source.reconnects)}</dd></div>
             <div><dt>Độ trễ p95{metricsStale ? " · đã cũ" : ""}</dt><dd>{!metricsStale && metrics?.latency_ms.p95 != null ? `${metrics.latency_ms.p95.toFixed(0)} ms` : "—"}</dd></div>
+            <div>
+              <dt>Độ phủ bọt</dt>
+              <dd>{foamLabel}</dd>
+              {foamPctValid && foamCoverage.updated_at && (
+                <small className="camera-kpi-note">Cập nhật {formatDateTime(foamCoverage.updated_at)}</small>
+              )}
+              {foamCoverage?.status === "calibrating" && typeof foamCoverage.frames_left === "number" && (
+                <small className="camera-kpi-note">Còn {foamCoverage.frames_left} khung hình</small>
+              )}
+            </div>
+            <div>
+              <dt>Cảnh báo tràn bể</dt>
+              <dd><span className={`event-badge ${overflowTone}`}>{overflowLabel}</span></dd>
+              {overflow?.zone_id && <small className="camera-kpi-note">Vùng {overflow.zone_id}</small>}
+              {changedPct && <small className="camera-kpi-note">{changedPct}</small>}
+            </div>
           </dl>
           {source.last_error && <div className="notice notice-error">Camera: {source.last_error}</div>}
           {observation?.status === "error" && <div className="notice notice-error">AI: {observation.error}</div>}

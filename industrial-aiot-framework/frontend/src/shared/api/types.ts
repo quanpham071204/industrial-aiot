@@ -63,6 +63,29 @@ export interface Track {
   zones: string[];
 }
 
+export interface FoamCoverageMeasurement {
+  status: "ok" | "calibrating" | "error";
+  foam_coverage_pct?: number;
+  raw_pct?: number;
+  calibrated?: boolean;
+  frames_left?: number;
+  updated_at?: string;
+  error?: string;
+}
+
+export interface OverflowMeasurement {
+  status: "ok" | "learning" | "error";
+  zone_id?: string;
+  active?: boolean;
+  changed_ratio?: number;
+  error?: string;
+}
+
+export interface AnalyzerMeasurements {
+  foam_coverage?: FoamCoverageMeasurement;
+  overflow?: OverflowMeasurement;
+}
+
 export interface Observation {
   source_id: string;
   status: "ok" | "error" | "waiting";
@@ -73,6 +96,8 @@ export interface Observation {
   infer_ms?: number;
   latency_ms?: number;
   error?: string;
+  foam_coverage?: FoamCoverageMeasurement;
+  analyzers?: AnalyzerMeasurements;
 }
 
 export interface Percentiles {

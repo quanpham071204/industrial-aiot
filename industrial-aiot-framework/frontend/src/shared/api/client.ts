@@ -1,11 +1,14 @@
 import type {
   HealthResponse,
   EvidenceStatus,
+  AnalyzerMeasurements,
   EventHistoryQuery,
   EventHistoryResponse,
+  FoamCoverageMeasurement,
   IndustrialEvent,
   MetricsResponse,
   Observation,
+  OverflowMeasurement,
   Percentiles,
   SourceHealth,
   SourceMetrics,
@@ -39,6 +42,50 @@ function requiredNumber(value: unknown, field: string): number {
 function parseNullableNumber(value: unknown, field: string): number | null {
   if (value === null) return null;
   return requiredNumber(value, field);
+}
+
+function optionalFiniteNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function parseFoamCoverage(value: unknown): FoamCoverageMeasurement | undefined {
+  if (!isRecord(value) || value.status === undefined) return undefined;
+  if (value.status !== "ok" && value.status !== "calibrating" && value.status !== "error") {
+    throw new Error("Invalid foam coverage status.");
+  }
+  return {
+    status: value.status,
+    foam_coverage_pct: optionalFiniteNumber(value.foam_coverage_pct),
+    raw_pct: optionalFiniteNumber(value.raw_pct),
+    calibrated: typeof value.calibrated === "boolean" ? value.calibrated : undefined,
+    frames_left: optionalFiniteNumber(value.frames_left),
+    updated_at: typeof value.updated_at === "string" ? value.updated_at : undefined,
+    error: typeof value.error === "string" ? value.error : undefined,
+  };
+}
+
+function parseOverflow(value: unknown): OverflowMeasurement | undefined {
+  if (!isRecord(value) || value.status === undefined) return undefined;
+  if (value.status !== "ok" && value.status !== "learning" && value.status !== "error") {
+    throw new Error("Invalid overflow analyzer status.");
+  }
+  return {
+    status: value.status,
+    zone_id: typeof value.zone_id === "string" ? value.zone_id : undefined,
+    active: typeof value.active === "boolean" ? value.active : undefined,
+    changed_ratio: optionalFiniteNumber(value.changed_ratio),
+    error: typeof value.error === "string" ? value.error : undefined,
+  };
+}
+
+function parseAnalyzers(value: unknown): AnalyzerMeasurements | undefined {
+  if (!isRecord(value)) return undefined;
+  const foamCoverage = parseFoamCoverage(value.foam_coverage);
+  const overflow = parseOverflow(value.overflow);
+  return {
+    ...(foamCoverage ? { foam_coverage: foamCoverage } : {}),
+    ...(overflow ? { overflow } : {}),
+  };
 }
 
 function parseEvidenceStatus(value: unknown): EvidenceStatus | undefined {
@@ -113,8 +160,14 @@ function parseObservation(sourceId: string, value: unknown): Observation {
   if (value === null) return { source_id: sourceId, status: "waiting" };
   if (!isRecord(value)) throw new Error(`Invalid observation for source "${sourceId}".`);
   const status = requiredString(value.status, "status");
+  const foamCoverage = parseFoamCoverage(value.foam_coverage);
+  const analyzers = parseAnalyzers(value.analyzers);
+  const analyzerFields = {
+    ...(foamCoverage ? { foam_coverage: foamCoverage } : {}),
+    ...(analyzers ? { analyzers } : {}),
+  };
   if (status === "waiting") {
-    return { source_id: requiredString(value.source_id, "source_id"), status };
+    return { source_id: requiredString(value.source_id, "source_id"), status, ...analyzerFields };
   }
   if (status !== "ok" && status !== "error") {
     throw new Error(`Invalid observation status for source "${sourceId}".`);
@@ -125,6 +178,7 @@ function parseObservation(sourceId: string, value: unknown): Observation {
       status,
       measured_at: typeof value.measured_at === "string" ? value.measured_at : undefined,
       error: typeof value.error === "string" ? value.error : "Inference failed.",
+      ...analyzerFields,
     };
   }
   const counts: Record<string, number> = {};
@@ -156,6 +210,7 @@ function parseObservation(sourceId: string, value: unknown): Observation {
     tracks,
     infer_ms: typeof value.infer_ms === "number" ? value.infer_ms : undefined,
     latency_ms: typeof value.latency_ms === "number" ? value.latency_ms : undefined,
+    ...analyzerFields,
   };
 }
 
