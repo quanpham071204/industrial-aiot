@@ -2,6 +2,7 @@ import type { IndustrialEvent } from "../../shared/api/types";
 
 const LABELS: Record<string, string> = {
   zone_intrusion: "Xâm nhập vùng",
+  foreign_object: "Dị vật",
   overflow: "Tràn bể",
   source_offline: "Mất kết nối",
   source_recovered: "Đã kết nối lại",
@@ -13,7 +14,7 @@ export function eventLabel(eventType: string): string {
 }
 
 export function eventTone(eventType: string): "danger" | "warning" | "success" | "neutral" {
-  if (eventType === "zone_intrusion" || eventType === "overflow") return "danger";
+  if (eventType === "zone_intrusion" || eventType === "foreign_object" || eventType === "overflow") return "danger";
   if (eventType === "source_offline") return "warning";
   if (eventType === "source_recovered") return "success";
   return "neutral";
@@ -21,10 +22,12 @@ export function eventTone(eventType: string): "danger" | "warning" | "success" |
 
 export function eventSummary(event: IndustrialEvent): string {
   const result = event.result;
-  if (event.event_type === "zone_intrusion") {
+  if (event.event_type === "zone_intrusion" || event.event_type === "foreign_object") {
     const zone = typeof result.zone_id === "string" ? result.zone_id : "—";
+    const objectClass = typeof result.class === "string" ? result.class : "";
+    const className = objectClass ? ` · ${objectClass === "foreign_object" ? "Dị vật" : objectClass}` : "";
     const confidence = typeof result.confidence === "number" ? `${Math.round(result.confidence * 100)}%` : "—";
-    return `Vùng ${zone} · Tin cậy ${confidence}`;
+    return `Vùng ${zone}${className} · Tin cậy ${confidence}`;
   }
   if (event.event_type === "overflow") {
     const zone = typeof result.zone_id === "string" ? result.zone_id : "—";

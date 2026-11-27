@@ -23,7 +23,7 @@ export default function SourceDetails({ source, observation, data, updatedAt, no
   const status = sourceStatus(source, observation, healthStale, observationsStale, now, demoMode);
   const validObservation = status.count !== null;
   const tracks = validObservation ? observation?.tracks ?? [] : [];
-  const peopleInZones = tracks.filter((track) => track.class === "person" && track.zones.length > 0);
+  const objectsInZones = tracks.filter((track) => track.zones.length > 0);
   const metrics = data.metrics?.sources.find((item) => item.source_id === source.source_id);
   const zoneConfig = data.zones?.sources.find((item) => item.source_id === source.source_id);
   const imageUrl = !demoMode && validObservation && updatedAt.observations !== undefined
@@ -37,16 +37,21 @@ export default function SourceDetails({ source, observation, data, updatedAt, no
     ? "Đang hiệu chuẩn"
     : foamPctValid ? `${foamPct.toFixed(1)}%` : "Không rõ";
   const overflow = validObservation ? observation?.analyzers?.overflow : undefined;
+  const zoneIds = Array.from(new Set([
+    ...(zoneConfig?.zones.map((zone) => zone.zone_id) ?? []),
+    ...tracks.flatMap((track) => track.zones),
+    ...(overflow ? [overflow.zone_id || "undefined_1"] : []),
+  ]));
   const overflowReady = overflow?.status === "ok" && typeof overflow.active === "boolean";
   const overflowLabel = overflow?.status === "learning"
-    ? "Đang học vùng"
+    ? "Đang học nền"
     : overflowReady ? overflow.active ? "Tràn bể" : "Không phát hiện tràn" : "Không rõ";
   const overflowTone = overflow?.status === "learning" ? "warning"
     : overflowReady && overflow.active ? "danger" : "neutral";
   const changedPct = overflow?.status === "ok"
     && typeof overflow.changed_ratio === "number"
     && overflow.changed_ratio >= 0 && overflow.changed_ratio <= 1
-    ? `${(overflow.changed_ratio * 100).toFixed(1)}% vùng thay đổi`
+    ? `${(overflow.changed_ratio * 100).toFixed(1)}%`
     : null;
 
   return (
@@ -61,62 +66,72 @@ export default function SourceDetails({ source, observation, data, updatedAt, no
             <SnapshotPreview src={imageUrl} sourceId={source.source_id}
               placeholder={demoMode ? "Khung hình minh họa · dữ liệu mẫu" : status.label} />
           </div>
-          <p className="camera-frame-note">Ảnh có khung nhận diện, ID theo dõi và đường viền vùng cấm; tự cập nhật theo lượt lấy dữ liệu.</p>
+          <p className="camera-frame-note">Ảnh có khung nhận diện, ID theo dõi và đường viền vùng giám sát; tự cập nhật theo lượt lấy dữ liệu.</p>
           <p className="camera-frame-note">Kết quả AI: {observation?.measured_at ? formatDateTime(observation.measured_at) : "Chưa có"}</p>
-          <dl className="camera-kpis">
-            <div><dt>FPS đầu vào</dt><dd>{healthStale ? "—" : source.fps.toFixed(1)}</dd></div>
-            <div><dt>FPS xử lý</dt><dd>{healthStale ? "—" : source.processing_fps.toFixed(1)}</dd></div>
-            <div><dt>Thời gian AI</dt><dd>{validObservation && observation?.infer_ms !== undefined ? `${observation.infer_ms.toFixed(0)} ms` : "—"}</dd></div>
-            <div><dt>Độ trễ khung hình</dt><dd>{validObservation && observation?.latency_ms !== undefined ? `${observation.latency_ms.toFixed(0)} ms` : "—"}</dd></div>
-            <div><dt>Khung hình đã nhận</dt><dd>{showHealth(source.frames_received)}</dd></div>
-            <div><dt>Khung hình bị bỏ</dt><dd>{showHealth(source.frames_dropped)}</dd></div>
-            <div><dt>Lần kết nối lại</dt><dd>{showHealth(source.reconnects)}</dd></div>
-            <div><dt>Độ trễ p95{metricsStale ? " · đã cũ" : ""}</dt><dd>{!metricsStale && metrics?.latency_ms.p95 != null ? `${metrics.latency_ms.p95.toFixed(0)} ms` : "—"}</dd></div>
-            <div>
-              <dt>Độ phủ bọt</dt>
-              <dd>{foamLabel}</dd>
-              {foamPctValid && foamCoverage.updated_at && (
-                <small className="camera-kpi-note">Cập nhật {formatDateTime(foamCoverage.updated_at)}</small>
-              )}
-              {foamCoverage?.status === "calibrating" && typeof foamCoverage.frames_left === "number" && (
-                <small className="camera-kpi-note">Còn {foamCoverage.frames_left} khung hình</small>
-              )}
-            </div>
-            <div>
-              <dt>Cảnh báo tràn bể</dt>
-              <dd><span className={`event-badge ${overflowTone}`}>{overflowLabel}</span></dd>
-              {overflow?.zone_id && <small className="camera-kpi-note">Vùng {overflow.zone_id}</small>}
-              {changedPct && <small className="camera-kpi-note">{changedPct}</small>}
-            </div>
-          </dl>
+          <div className="camera-kpis">
+            <dl className="camera-kpi-row">
+              <div><dt>FPS đầu vào</dt><dd>{healthStale ? "—" : source.fps.toFixed(1)}</dd></div>
+              <div><dt>FPS đầu ra</dt><dd>{healthStale ? "—" : source.processing_fps.toFixed(1)}</dd></div>
+              <div><dt>Thời gian AI</dt><dd>{validObservation && observation?.infer_ms !== undefined ? `${observation.infer_ms.toFixed(0)} ms` : "—"}</dd></div>
+              <div><dt>Lần kết nối lại</dt><dd>{showHealth(source.reconnects)}</dd></div>
+            </dl>
+            <dl className="camera-kpi-row">
+              <div><dt>Khung hình đã nhận</dt><dd>{showHealth(source.frames_received)}</dd></div>
+              <div><dt>Khung hình đã bỏ</dt><dd>{showHealth(source.frames_dropped)}</dd></div>
+              <div><dt>Độ trễ khung hình</dt><dd>{validObservation && observation?.latency_ms !== undefined ? `${observation.latency_ms.toFixed(0)} ms` : "—"}</dd></div>
+              <div><dt>Độ trễ p95</dt><dd>{!metricsStale && metrics?.latency_ms.p95 != null ? `${metrics.latency_ms.p95.toFixed(0)} ms` : "—"}</dd></div>
+            </dl>
+            <dl className="camera-kpi-row camera-kpi-row-five">
+              <div>
+                <dt>Bể</dt>
+                <dd className="camera-kpi-zones">
+                  {zoneIds.length ? zoneIds.map((zoneId) => <span className="camera-kpi-zone" key={zoneId}>{zoneId}</span>) : "Chưa cấu hình vùng"}
+                </dd>
+              </div>
+              <div><dt>Cảnh báo tràn bể</dt><dd><span className={`event-badge ${overflowTone}`}>{overflowLabel}</span></dd></div>
+              <div><dt>Tỉ lệ thay đổi</dt><dd>{changedPct ?? "Không rõ"}</dd></div>
+              <div>
+                <dt>Độ phủ bọt</dt>
+                <dd>{foamLabel}</dd>
+                {foamCoverage?.status === "calibrating" && typeof foamCoverage.frames_left === "number" && (
+                  <small className="camera-kpi-note">Còn {foamCoverage.frames_left} khung hình</small>
+                )}
+              </div>
+              <div>
+                <dt>Cập nhật độ phủ bọt</dt>
+                <dd>{foamCoverage?.status === "ok" && foamCoverage.updated_at
+                  ? formatDateTime(foamCoverage.updated_at) : "—"}</dd>
+              </div>
+            </dl>
+          </div>
           {source.last_error && <div className="notice notice-error">Camera: {source.last_error}</div>}
           {observation?.status === "error" && <div className="notice notice-error">AI: {observation.error}</div>}
         </div>
         <div className="camera-detail-information">
-          <div className="detail-section-heading"><h3>Đối tượng được theo dõi</h3><span>{validObservation ? `${status.count} đối tượng` : "Chưa xác định"}</span></div>
-          <p className="camera-detail-summary">Người đang trong vùng cấm: <strong>{validObservation ? peopleInZones.length : "—"}</strong></p>
+          <div className="detail-section-heading"><h3>Dị vật và đối tượng được theo dõi</h3><span>{validObservation ? `${status.count} đối tượng` : "Chưa xác định"}</span></div>
+          <p className="camera-detail-summary">Đối tượng trong vùng giám sát: <strong>{validObservation ? objectsInZones.length : "—"}</strong></p>
           {validObservation ? tracks.length ? (
             <div className="event-table-wrap">
               <table className="event-table track-table">
-                <caption className="sr-only">ID theo dõi và vùng của camera {source.source_id}</caption>
+                <caption className="sr-only">ID theo dõi và vùng giám sát của camera {source.source_id}</caption>
                 <thead><tr><th>ID</th><th>Loại</th><th>Độ tin cậy</th><th>Vị trí</th></tr></thead>
                 <tbody>{tracks.map((track) => (
                   <tr key={track.track_id} className={track.zones.length ? "track-in-zone" : ""}>
                     <td className="mono">#{track.track_id}</td><td>{track.class === "person" ? "Người" : track.class}</td>
                     <td>{(track.confidence * 100).toFixed(0)}%</td>
-                    <td>{track.zones.length ? track.zones.join(", ") : "Ngoài vùng cấm"}</td>
+                    <td>{track.zones.length ? track.zones.join(", ") : "Ngoài vùng giám sát"}</td>
                   </tr>
                 ))}</tbody>
               </table>
             </div>
           ) : <p className="detail-empty">Không có đối tượng được theo dõi trong kết quả này.</p>
-            : <p className="detail-empty">{status.label}. Chưa thể xác định vị trí và số người hiện tại.</p>}
-          <p className="camera-frame-note">ID có thể thay đổi sau khi mất dấu hoặc khởi động lại. Người trong vùng chưa nhất thiết đã đủ thời gian để phát cảnh báo.</p>
+            : <p className="detail-empty">{status.label}. Chưa thể xác định trạng thái đối tượng hiện tại.</p>}
+          <p className="camera-frame-note">ID có thể thay đổi sau khi mất dấu hoặc khởi động lại. Đối tượng vừa vào vùng chưa nhất thiết đã đủ thời gian để phát cảnh báo.</p>
 
-          <div className="detail-section-heading"><h3>Vùng cấm đã cấu hình</h3><span>{zoneConfig ? `${zoneConfig.zones.length} vùng` : "Chưa có dữ liệu"}</span></div>
+          <div className="detail-section-heading"><h3>Vùng giám sát đã cấu hình</h3><span>{zoneConfig ? `${zoneConfig.zones.length} vùng` : "Chưa có dữ liệu"}</span></div>
           {zonesStale && <div className="notice notice-demo">{zonesError ? "Chưa lấy được cấu hình vùng mới nhất." : "Cấu hình vùng chưa có hoặc đã cũ."} {zoneConfig ? "Đang hiển thị cấu hình nhận gần nhất." : "Kiểm tra kết nối và phiên bản CV API."}</div>}
           {zoneConfig?.zones.map((zone) => {
-            const occupants = tracks.filter((track) => track.class === "person" && track.zones.includes(zone.zone_id));
+            const occupants = tracks.filter((track) => track.zones.includes(zone.zone_id));
             return (
               <article className="zone-detail-card" key={zone.zone_id}>
                 <h4>{zone.zone_id}</h4>
@@ -124,13 +139,13 @@ export default function SourceDetails({ source, observation, data, updatedAt, no
                   <div><dt>Thời gian trong vùng để cảnh báo</dt><dd>{zone.min_dwell_s} giây</dd></div>
                   <div><dt>Thời gian xác nhận đã rời vùng</dt><dd>{zone.lost_timeout_s} giây</dd></div>
                   <div><dt>Đối tượng áp dụng</dt><dd>{zone.classes?.map((name) => name === "person" ? "Người" : name).join(", ") ?? "Tất cả"}</dd></div>
-                  <div><dt>Người đang trong vùng</dt><dd>{validObservation && !zonesStale ? `${occupants.length}${occupants.length ? ` · ${occupants.map((track) => `#${track.track_id}`).join(", ")}` : ""}` : "Chưa xác định"}</dd></div>
+                  <div><dt>Đối tượng đang trong vùng</dt><dd>{validObservation && !zonesStale ? `${occupants.length}${occupants.length ? ` · ${occupants.map((track) => `#${track.track_id}`).join(", ")}` : ""}` : "Chưa xác định"}</dd></div>
                 </dl>
                 <details><summary>Tọa độ vùng trên ảnh gốc (pixel)</summary><p className="zone-coordinates">{zone.polygon.map(([x, y]) => `(${x}, ${y})`).join(" → ")}</p></details>
               </article>
             );
           })}
-          {zoneConfig?.zones.length === 0 && <p className="detail-empty">Camera này chưa cấu hình vùng cấm.</p>}
+          {zoneConfig?.zones.length === 0 && <p className="detail-empty">Camera này chưa cấu hình vùng giám sát.</p>}
           <p className="camera-frame-note">Cấu hình vùng hiện được đọc từ file cấu hình của CV. Chỉnh sửa file rồi khởi động lại CV để áp dụng.</p>
         </div>
       </div>

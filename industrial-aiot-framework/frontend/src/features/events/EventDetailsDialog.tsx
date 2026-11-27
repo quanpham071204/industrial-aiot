@@ -88,6 +88,7 @@ function EventDetailsContent({ event, onClose, demoMode }: Required<EventDetails
   const imageUrl = evidenceUrl(current.evidence_path);
   const clipUrl = evidenceUrl(current.evidence_clip);
   const overflow = current.event_type === "overflow";
+  const foreignObject = current.event_type === "foreign_object";
   return (
     <div className="dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <section ref={dialog} tabIndex={-1} className="event-dialog" role="dialog" aria-modal="true" aria-labelledby="event-dialog-title">
@@ -106,8 +107,11 @@ function EventDetailsContent({ event, onClose, demoMode }: Required<EventDetails
               && current.result.on_ratio >= 0 && current.result.on_ratio <= 1
               ? `${(current.result.on_ratio * 100).toFixed(1)}%` : "—"}</dd></div>
           </> : <>
-            <div><dt>Vùng cấm</dt><dd>{String(current.result.zone_id ?? "—")}</dd></div>
+            <div><dt>{foreignObject ? "Vùng giám sát" : "Vùng cấm"}</dt><dd>{String(current.result.zone_id ?? "—")}</dd></div>
             <div><dt>ID đối tượng</dt><dd>{current.result.track_id == null ? "—" : `#${current.result.track_id}`}</dd></div>
+            {foreignObject && <div><dt>Loại dị vật</dt><dd>{String(current.result.class ?? "—")}</dd></div>}
+            {foreignObject && <div><dt>Độ tin cậy</dt><dd>{typeof current.result.confidence === "number"
+              ? `${Math.round(current.result.confidence * 100)}%` : "—"}</dd></div>}
             <div><dt>Thời gian trong vùng</dt><dd>{current.result.dwell_s == null ? "—" : `${current.result.dwell_s} giây`}</dd></div>
           </>}
         </dl>

@@ -167,8 +167,11 @@ export default function MonitoringPage({
   const visibleEvents = useMemo(() => {
     return events.filter((event) => {
       if (filter === "all") return true;
-      if (filter === "alerts") return event.event_type === "zone_intrusion"
-        || event.event_type === "overflow" || event.event_type === "source_offline";
+      if (filter === "alerts") 
+        return event.event_type === "zone_intrusion"
+        || event.event_type === "foreign_object" 
+        || event.event_type === "overflow"
+        || event.event_type === "source_offline";
       return event.event_type === filter;
     }).slice(0, 6);
   }, [events, filter]);
@@ -181,8 +184,8 @@ export default function MonitoringPage({
       <section className="page-heading">
         <div>
           <div className="eyebrow">TRUNG TÂM VẬN HÀNH / TỔNG QUAN</div>
-          <h1>Giám sát hệ thống</h1>
-          <p>Theo dõi nguồn dữ liệu, kết quả AI và sự kiện đang diễn ra.</p>
+          <h1>Giám sát bể xử lý nước thải</h1>
+          <p>Theo dõi độ phủ bọt, dị vật, tràn bể và trạng thái camera.</p>
         </div>
         <div className="heading-actions">
           <span className="updated-label">
@@ -306,6 +309,7 @@ export default function MonitoringPage({
               <option value="all">Tất cả sự kiện</option>
               <option value="alerts">Cảnh báo</option>
               <option value="zone_intrusion">Xâm nhập vùng</option>
+              <option value="foreign_object">Dị vật</option>
               <option value="overflow">Tràn bể</option>
               <option value="source_offline">Mất kết nối</option>
               <option value="source_recovered">Đã kết nối lại</option>
@@ -316,7 +320,15 @@ export default function MonitoringPage({
         {visibleEvents.length > 0 ? (
           <div className="event-table-wrap">
             <table className="event-table">
-              <thead><tr><th>Loại sự kiện</th><th>Nguồn</th><th>Chi tiết</th><th>Thời điểm</th><th /></tr></thead>
+              <thead>
+                <tr>
+                  <th>Loại sự kiện</th>
+                  <th>Nguồn</th>
+                  <th>Chi tiết</th>
+                  <th>Thời điểm</th>
+                  <th />
+                </tr>
+              </thead>
               <tbody>
                 {visibleEvents.map((event) => (
                   <tr key={event.event_id} onClick={() => setSelectedEvent(event)} tabIndex={0} onKeyDown={(keyEvent) => {

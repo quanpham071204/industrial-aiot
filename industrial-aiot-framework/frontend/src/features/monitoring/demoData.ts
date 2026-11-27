@@ -35,6 +35,16 @@ const events: IndustrialEvent[] = [
     evidence_clip: null,
   },
   {
+    event_id: "cam01-20261023T110212-b7c8d9",
+    source_id: "cam01",
+    event_type: "foreign_object",
+    occurred_at: at(2),
+    created_at: at(2),
+    result: { zone_id: "tank_surface", track_id: 12, class: "foreign_object", confidence: 0.91, dwell_s: 1.2 },
+    evidence_path: null,
+    evidence_clip: null,
+  },
+  {
     event_id: "cam02-20261023T105512-c4d5e6",
     source_id: "cam02",
     event_type: "source_offline",

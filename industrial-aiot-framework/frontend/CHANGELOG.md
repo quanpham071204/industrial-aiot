@@ -37,3 +37,13 @@ published releases or a substitute for Git commit history. All milestones were w
 - Documented how to clone the CV API and frontend and run them together.
 - Added API host/port, LAN connectivity and local-network safety guidance.
 - Documented Conventional Commit message types and examples.
+
+## 0.1.0-dev.5 - 2026-11-27
+
+### CV analyzer monitoring and overflow alerts
+
+- Added per-camera foam coverage readings, calibration progress, and a separate last-update time.
+- Added live overflow status and overflow event labels, summaries, alert filtering, and event details.
+- Added foreign-object event labels, alert filtering, details, and local validation support.
+- Reorganized camera metrics into three rows, with stacked zone/analyzer values and consistent 14px sans-serif typography.
+- Added zone identifiers and wastewater-focused sample events to the monitoring UI.
