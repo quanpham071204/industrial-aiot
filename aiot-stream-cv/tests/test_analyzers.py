@@ -174,7 +174,7 @@ class Alerting(Analyzer):
 def test_pipeline_runs_analyzers_and_isolates_failures():
     p = SourcePipeline(SimpleNamespace(source_id="cam"), NullTracker(), [], store=None,
                        analyzers=[Boom(), FoamCoverage(kernel_px=1), Alerting()])
-    meas, events = p._run_analyzers(frame(WHITE), 0.0, frame(WHITE))
+    meas, events, _ = p._run_analyzers(frame(WHITE), 0.0, frame(WHITE))
     assert meas["boom"]["status"] == "error"                    # error, not a fake 0 %
     assert meas["foam_coverage"]["foam_coverage_pct"] == 100
     assert events == [("overflow", {"zone_id": "z"})]
@@ -276,8 +276,10 @@ def test_brighter_than_local_catches_dull_foam_veins_no_preset_matches():
     f[:, 70:80] = (85, 95, 105)                # dull foam vein: no colour preset matches (V ~105, S ~49)
     f[55:65, :] = (85, 95, 105)
     vein_pct = (10 * 120 + 10 * 160 - 100) * 100 / (120 * 160)
-    assert FoamCoverage(colors=["white", "brown", "grey", "shadow"], kernel_px=1).coverage(f) < 1
-    fc = FoamCoverage(colors=["white", "brown", "grey", "shadow"], kernel_px=1, brighter_than_local=8)
+    assert FoamCoverage(colors=["white", "brown", "grey", "shadow"], kernel_px=1,
+                        surface_refine=False).coverage(f) < 1
+    fc = FoamCoverage(colors=["white", "brown", "grey", "shadow"], kernel_px=1, brighter_than_local=8,
+                      surface_refine=False)
     assert fc.coverage(f) == pytest.approx(vein_pct, abs=3)
     assert fc.coverage(frame((60, 65, 70))) < 1                    # flat water: nothing is locally bright
     with pytest.raises(ValueError):
@@ -311,10 +313,13 @@ def test_t055_4_darker_than_local_keeps_shaded_band_of_white_foam():
     fc = FoamCoverage(colors=("white",), darker_than_local=10.0)
     fc.calibrate(np.full((240, 320, 3), 60, np.uint8))
     assert fc.coverage(full) == pytest.approx(100.0, abs=1.0)      # was 90.6 %: 130 levels above water = foam
-    # uncalibrated, only V >= BRIGHT_FOAM_V (200) is safe from the filter: lower would bring back grey water
-    # between foam (sh-bot-trang-07). Known limit: a V=190 band is still cut without calibration.
-    uncal = FoamCoverage(colors=("white",), darker_than_local=10.0)
+    # With refinement disabled and no calibration, the local filter protects only V >= 200;
+    # a V=190 band is still cut, avoiding restoration of some grey water between foam.
+    # Isolate the local filter; surface refinement may restore a shaded foam band.
+    uncal = FoamCoverage(colors=("white",), darker_than_local=10.0, surface_refine=False)
     assert uncal.coverage(full) == pytest.approx(90.6, abs=1.0)
+    refined = FoamCoverage(colors=("white",), darker_than_local=10.0, surface_refine=True)
+    assert refined.coverage(full) >= 95
     full[:, 145:175] = 205
     assert uncal.coverage(full) == pytest.approx(100.0, abs=1.0)
 

@@ -2,6 +2,35 @@
 
 ## Unreleased – branch `quan/analyzers` (2026-11-22)
 
+### Added (2026-11-30)
+- `water_colour` analyzer: colour of the water body (foam, glare and sky left out), grey-card white balance
+  (`white_ref`), named colour + Lab + hex in `/observations`, optional `water_colour_change` event.
+  `scripts/eval_water_colour.py` scores it on the test set and under simulated light changes.
+- `water_colour.sample_step` (default 4: every 4th pixel, 42.6 -> 4.6 ms per frame, same colour).
+- Report chapter of the CV subsystem (English, LaTeX): `docs/report/cv_chapter.tex`, figures and the
+  scripts that make them (`make_figures.py`, `measure_dev.py`); preview `docs/report/cv_preview.pdf`.
+- `analyze_fps` / `detect_fps` / `analyze_warmup_frames` (per source or under `stream:`): analyzers and the
+  object model run on fewer frames per second while the preview and evidence clips keep the camera rate.
+  `Stabilizer.warp` reuses the last transform between analysed frames. Metrics: `frames_analysed`,
+  `frames_detected`. `SourcePipeline.run_until_end` and `on_observation` hook for evaluation.
+- `foam_coverage.smooth_tau_s`: moving average in seconds (same result at any analysis rate).
+- Frozen test set `testset/` (8 clips never used for tuning, labels, frames to label),
+  `scripts/eval_testset.py` (one score for every analyzer / model on the same set),
+  `scripts/split_by_source.py` and `aiot/testset.py` (split image datasets by source, no augmented image in
+  test). See `testset/README.md`.
+
+### Added (2026-11-29)
+- `foam_coverage` `method: reference`: per-pixel comparison with the clean tank (no false foam from sky
+  reflections or turbid water); `polygon` (exact water outline) and `exclude` boxes.
+- Camera stabilisation per source (`stabilize:`, `aiot/stabilize.py`); `camera` field in `/observations`.
+- Zone options `foam_max` / `foam_below_conf`: low-confidence foreign-object boxes that are mostly foam are
+  dropped (the foam analyzer now runs before the zone rules; `FoamCoverage.frame_mask`).
+- `data/gemini/`: 4 recorded test clips (foam, aeration, overflow, foreign objects) and
+  `config.demo.gemini.yaml`; results in `data/gemini/README.md` and `docs/demo/`.
+
+### Fixed (2026-11-29)
+- `foam_coverage.roi` corner order: a quad with a corner outside the frame (x < 0) was turned by 90°.
+
 ### Added
 - Analyzer framework: analyzers switched on/off per source in config; failures reported as
   `status: error`, never as 0 %. See [docs/analyzers.md](docs/analyzers.md).
