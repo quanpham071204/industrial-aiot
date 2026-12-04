@@ -29,14 +29,18 @@ export default function SourceDetails({ source, observation, data, updatedAt, no
   const imageUrl = !demoMode && validObservation && updatedAt.observations !== undefined
     ? snapshotUrl(source.source_id, updatedAt.observations) : null;
   const showHealth = (value: number) => healthStale ? "—" : value.toLocaleString("vi-VN");
-  const foamCoverage = validObservation ? observation?.foam_coverage : undefined;
+  const analyzers = !healthStale && !observationsStale ? observation?.analyzers : undefined;
+  const foamCoverage = source.healthy ? analyzers?.foam_coverage : undefined;
   const foamPct = foamCoverage?.foam_coverage_pct;
-  const foamPctValid = foamCoverage?.status === "ok"
+  const foamPctValid = source.healthy && foamCoverage?.status === "ok"
     && typeof foamPct === "number" && foamPct >= 0 && foamPct <= 100;
   const foamLabel = foamCoverage?.status === "calibrating"
     ? "Đang hiệu chuẩn"
-    : foamPctValid ? `${foamPct.toFixed(1)}%` : "Không rõ";
-  const overflow = validObservation ? observation?.analyzers?.overflow : undefined;
+    : foamCoverage?.status === "error" || (!foamCoverage && observation?.status === "error")
+      ? "Lỗi bộ phân tích"
+      : foamPctValid ? `${foamPct.toFixed(1)}%` : "Không rõ";
+  const foamError = foamCoverage?.error ?? (!foamCoverage && observation?.status === "error" ? observation.error : undefined);
+  const overflow = source.healthy ? analyzers?.overflow : undefined;
   const zoneIds = Array.from(new Set([
     ...(zoneConfig?.zones.map((zone) => zone.zone_id) ?? []),
     ...tracks.flatMap((track) => track.zones),
@@ -96,10 +100,11 @@ export default function SourceDetails({ source, observation, data, updatedAt, no
                 {foamCoverage?.status === "calibrating" && typeof foamCoverage.frames_left === "number" && (
                   <small className="camera-kpi-note">Còn {foamCoverage.frames_left} khung hình</small>
                 )}
+                {foamError && <small className="camera-kpi-note">{foamError}</small>}
               </div>
               <div>
                 <dt>Cập nhật độ phủ bọt</dt>
-                <dd>{foamCoverage?.status === "ok" && foamCoverage.updated_at
+                <dd>{foamCoverage?.updated_at
                   ? formatDateTime(foamCoverage.updated_at) : "—"}</dd>
               </div>
             </dl>
@@ -108,7 +113,7 @@ export default function SourceDetails({ source, observation, data, updatedAt, no
           {observation?.status === "error" && <div className="notice notice-error">AI: {observation.error}</div>}
         </div>
         <div className="camera-detail-information">
-          <div className="detail-section-heading"><h3>Dị vật và đối tượng được theo dõi</h3><span>{validObservation ? `${status.count} đối tượng` : "Chưa xác định"}</span></div>
+          <div className="detail-section-heading"><h3>Đối tượng được theo dõi</h3><span>{validObservation ? `${status.count} đối tượng` : "Chưa xác định"}</span></div>
           <p className="camera-detail-summary">Đối tượng trong vùng giám sát: <strong>{validObservation ? objectsInZones.length : "—"}</strong></p>
           {validObservation ? tracks.length ? (
             <div className="event-table-wrap">
@@ -117,7 +122,7 @@ export default function SourceDetails({ source, observation, data, updatedAt, no
                 <thead><tr><th>ID</th><th>Loại</th><th>Độ tin cậy</th><th>Vị trí</th></tr></thead>
                 <tbody>{tracks.map((track) => (
                   <tr key={track.track_id} className={track.zones.length ? "track-in-zone" : ""}>
-                    <td className="mono">#{track.track_id}</td><td>{track.class === "person" ? "Người" : track.class}</td>
+                    <td className="mono">#{track.track_id}</td><td>{track.class === "person" ? "Người" : track.class === "foreign_object" ? "Dị vật" : track.class}</td>
                     <td>{(track.confidence * 100).toFixed(0)}%</td>
                     <td>{track.zones.length ? track.zones.join(", ") : "Ngoài vùng giám sát"}</td>
                   </tr>
@@ -138,7 +143,8 @@ export default function SourceDetails({ source, observation, data, updatedAt, no
                 <dl>
                   <div><dt>Thời gian trong vùng để cảnh báo</dt><dd>{zone.min_dwell_s} giây</dd></div>
                   <div><dt>Thời gian xác nhận đã rời vùng</dt><dd>{zone.lost_timeout_s} giây</dd></div>
-                  <div><dt>Đối tượng áp dụng</dt><dd>{zone.classes?.map((name) => name === "person" ? "Người" : name).join(", ") ?? "Tất cả"}</dd></div>
+                  <div><dt>Loại sự kiện</dt><dd>{zone.event_type === "foreign_object" ? "Dị vật" : zone.event_type === "zone_intrusion" ? "Xâm nhập vùng" : "—"}</dd></div>
+                  <div><dt>Đối tượng áp dụng</dt><dd>{zone.classes?.map((name) => name === "person" ? "Người" : name === "foreign_object" ? "Dị vật" : name).join(", ") ?? "Tất cả"}</dd></div>
                   <div><dt>Đối tượng đang trong vùng</dt><dd>{validObservation && !zonesStale ? `${occupants.length}${occupants.length ? ` · ${occupants.map((track) => `#${track.track_id}`).join(", ")}` : ""}` : "Chưa xác định"}</dd></div>
                 </dl>
                 <details><summary>Tọa độ vùng trên ảnh gốc (pixel)</summary><p className="zone-coordinates">{zone.polygon.map(([x, y]) => `(${x}, ${y})`).join(" → ")}</p></details>

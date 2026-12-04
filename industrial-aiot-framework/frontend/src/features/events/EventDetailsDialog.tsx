@@ -107,12 +107,15 @@ function EventDetailsContent({ event, onClose, demoMode }: Required<EventDetails
               && current.result.on_ratio >= 0 && current.result.on_ratio <= 1
               ? `${(current.result.on_ratio * 100).toFixed(1)}%` : "—"}</dd></div>
           </> : <>
-            <div><dt>{foreignObject ? "Vùng giám sát" : "Vùng cấm"}</dt><dd>{String(current.result.zone_id ?? "—")}</dd></div>
+            <div><dt>Vùng giám sát</dt><dd>{String(current.result.zone_id ?? "—")}</dd></div>
             <div><dt>ID đối tượng</dt><dd>{current.result.track_id == null ? "—" : `#${current.result.track_id}`}</dd></div>
-            {foreignObject && <div><dt>Loại dị vật</dt><dd>{String(current.result.class ?? "—")}</dd></div>}
+            {foreignObject && <div><dt>Loại dị vật</dt><dd>{current.result.class === "foreign_object" ? "Dị vật" : String(current.result.class ?? "—")}</dd></div>}
             {foreignObject && <div><dt>Độ tin cậy</dt><dd>{typeof current.result.confidence === "number"
               ? `${Math.round(current.result.confidence * 100)}%` : "—"}</dd></div>}
             <div><dt>Thời gian trong vùng</dt><dd>{current.result.dwell_s == null ? "—" : `${current.result.dwell_s} giây`}</dd></div>
+            {Array.isArray(current.result.bbox) && current.result.bbox.length === 4
+              && current.result.bbox.every((coordinate) => typeof coordinate === "number" && Number.isFinite(coordinate))
+              && <div><dt>Hộp giới hạn (x1, y1, x2, y2)</dt><dd>{current.result.bbox.map((coordinate) => Number(coordinate).toFixed(1)).join(", ")} px</dd></div>}
           </>}
         </dl>
         <h3 className="section-title">Ảnh bằng chứng</h3>

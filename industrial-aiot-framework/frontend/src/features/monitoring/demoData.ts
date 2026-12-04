@@ -40,7 +40,7 @@ const events: IndustrialEvent[] = [
     event_type: "foreign_object",
     occurred_at: at(2),
     created_at: at(2),
-    result: { zone_id: "tank_surface", track_id: 12, class: "foreign_object", confidence: 0.91, dwell_s: 1.2 },
+    result: { zone_id: "tray_front", track_id: 12, class: "foreign_object", confidence: 0.91, dwell_s: 1.2, bbox: [400, 180, 440, 280] },
     evidence_path: null,
     evidence_clip: null,
   },
@@ -112,25 +112,16 @@ const health: HealthResponse = {
 
 const observations: Record<string, Observation> = {
   cam01: {
-    source_id: "cam01",
     status: "ok",
+    source_id: "cam01",
     seq: 1532,
     measured_at: at(0),
-    counts: { person: 3 },
+    counts: { foreign_object: 1 },
     tracks: [
-      { track_id: 7, class: "person", confidence: 0.94, bbox: [400, 180, 440, 280], zones: ["restricted_a"] },
-      { track_id: 8, class: "person", confidence: 0.87, bbox: [460, 200, 500, 300], zones: ["restricted_a"] },
-      { track_id: 9, class: "person", confidence: 0.91, bbox: [100, 150, 140, 250], zones: [] },
+      { track_id: 12, class: "foreign_object", confidence: 0.91, bbox: [400, 180, 440, 280], zones: ["tray_front"] },
     ],
     infer_ms: 46.9,
     latency_ms: 49.6,
-    foam_coverage: {
-      status: "ok",
-      foam_coverage_pct: 94.3,
-      raw_pct: 96.6,
-      calibrated: true,
-      updated_at: at(0),
-    },
     analyzers: {
       foam_coverage: {
         status: "ok",
@@ -148,10 +139,16 @@ const observations: Record<string, Observation> = {
     },
   },
   cam02: {
-    source_id: "cam02",
     status: "error",
+    source_id: "cam02",
     measured_at: at(1),
     error: "Source is reconnecting; no current frame.",
+    analyzers: {
+      foam_coverage: {
+        status: "error",
+        error: "Không nhận được khung hình mới để tính độ phủ bọt.",
+      },
+    },
   },
 };
 
@@ -171,7 +168,7 @@ const metrics: MetricsResponse = {
       latency_ms: { p50: 49.6, p95: 77, max: 1515 },
       reconnects: 0,
       inference_errors: 0,
-      events: { zone_intrusion: 23 },
+      events: { zone_intrusion: 2, foreign_object: 1, overflow: 1 },
       clips_written: 23,
       clips_failed: 0,
     },
@@ -204,8 +201,8 @@ export const demoMonitoringData: MonitoringData = {
     time: new Date(now).toISOString(),
     sources: [
       { source_id: "cam01", zones: [{
-        zone_id: "restricted_a", polygon: [[380, 215], [560, 215], [580, 330], [360, 330]],
-        min_dwell_s: 1, lost_timeout_s: 2, classes: ["person"],
+        zone_id: "tray_front", polygon: [[380, 215], [560, 215], [580, 330], [360, 330]],
+        event_type: "foreign_object", min_dwell_s: 1, lost_timeout_s: 2, classes: ["foreign_object"],
       }] },
       { source_id: "cam02", zones: [] },
     ],

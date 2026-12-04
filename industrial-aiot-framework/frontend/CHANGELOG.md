@@ -1,8 +1,7 @@
 # Changelog
 
-The dated entries below are development milestones documented from this work session, not
-published releases or a substitute for Git commit history. All milestones were worked on
-2026-10-23 and they were first submitted on GitHub on 2026-10-29; the order describes the actual implementation progression.
+The dated entries below are development milestones, not published releases or a substitute
+for Git commit history.
 
 ## 0.1.0-dev.1 - 2026-10-23
 
@@ -47,3 +46,16 @@ published releases or a substitute for Git commit history. All milestones were w
 - Added foreign-object event labels, alert filtering, details, and local validation support.
 - Reorganized camera metrics into three rows, with stacked zone/analyzer values and consistent 14px sans-serif typography.
 - Added zone identifiers and wastewater-focused sample events to the monitoring UI.
+
+## 0.1.0-dev.6 - 2026-12-04
+
+### CV analyzer DTO and foam monitoring
+
+- Read foam coverage only from `observation.analyzers.foam_coverage`, and removed the top-level observation field from the DTO/parser.
+- Updated demo observations to match the nested analyzer contract and added an analyzer-error example.
+- Show foam analyzer errors and timestamps without manufacturing a `0%` reading.
+- Updated the browser title, monitoring copy, and frontend README for wastewater-tank operation.
+- Restructure `RestrictedZone` to generic `Zone` DTOs with event-type support and display foreign-object bounding boxes in event details.
+- Kept wire-format status and event-type values unchanged while presenting their user-facing labels in Vietnamese.
+- Localized API connection-state labels in the monitoring dashboard.
+- Documented recorded-video testing for setups without a webcam and its limits for foam/overflow validation.

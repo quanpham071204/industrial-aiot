@@ -1,6 +1,6 @@
 /**
  * Frontend DTOs mirror the current aiot-stream-cv HTTP contract.
- * Keep these shapes aligned with docs/data-contract.md when the backend contract changes.
+ * Keep these shapes aligned with aiot-stream-cv/docs/data-contract.md when the contract changes.
  */
 export type EvidenceStatus = "none" | "pending" | "ready" | "failed" | "expired" | "missing" | "interrupted";
 
@@ -87,8 +87,8 @@ export interface AnalyzerMeasurements {
 }
 
 export interface Observation {
+  status: "ok" | "waiting" | "error";
   source_id: string;
-  status: "ok" | "error" | "waiting";
   seq?: number;
   measured_at?: string;
   counts?: Record<string, number>;
@@ -96,7 +96,6 @@ export interface Observation {
   infer_ms?: number;
   latency_ms?: number;
   error?: string;
-  foam_coverage?: FoamCoverageMeasurement;
   analyzers?: AnalyzerMeasurements;
 }
 
@@ -134,8 +133,9 @@ export interface MetricsResponse {
   sources: SourceMetrics[];
 }
 
-export interface RestrictedZone {
+export interface Zone {
   zone_id: string;
+  event_type?: "zone_intrusion" | "foreign_object";
   polygon: [number, number][];
   min_dwell_s: number;
   lost_timeout_s: number;
@@ -144,7 +144,7 @@ export interface RestrictedZone {
 
 export interface ZonesResponse {
   time: string;
-  sources: { source_id: string; zones: RestrictedZone[] }[];
+  sources: { source_id: string; zones: Zone[] }[];
 }
 
 export interface MonitoringData {

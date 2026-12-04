@@ -1,6 +1,6 @@
-# Industrial AIoT Operator UI
+# Wastewater Tank Monitoring UI
 
-Feature-based React + TypeScript frontend for the team's on-prem monitoring prototype. It uses `aiot-stream-cv` read API and includes local-only event/sensor record validation. Uploaded files are processed in the browser and are not sent to a server.
+Feature-based React + TypeScript frontend for monitoring foam coverage, foreign objects, and overflow during wastewater-tank cleaning. It uses the backend proxy for the `aiot-stream-cv` API and includes local-only event/sensor record validation. Uploaded files are processed in the browser and are not sent to a server.
 
 ## Run locally
 
@@ -58,15 +58,17 @@ Manual checks with the sample configuration:
 
 Select a camera card to open its larger annotated snapshot and per-source details: input/processing
 FPS, inference time, frame latency, received/dropped frames, reconnect count and latency p95.
-Current track IDs, confidence, zone membership and the number of people in restricted zones are
-shown only for fresh successful AI results from a healthy camera. Multiple overlapping zones do
-not double-count a person in the source total. Being inside a zone does not imply an intrusion
-alert has already fired: the configured dwell time still applies.
+Foam coverage is read only from `observation.analyzers.foam_coverage`. A percentage is shown only
+for an `ok` measurement with a value in the 0–100 range; missing or invalid values are not shown
+as `0%`. Calibration and analyzer errors are shown with their status, error text, and available
+update time. Overflow status and changed-area ratio are read from
+`observation.analyzers.overflow`. Currently, the `foreign_object` and `overflow` event types have
+Vietnamese labels and are included in the alert filter; the legacy `zone_intrusion` event remains
+available as “Xâm nhập vùng”.
 
-The read-only `GET /zones` endpoint supplies polygons in original-frame pixel coordinates, class
-filters and dwell/leave timers, including sources with no zones. Missing/stale zone data is marked
-explicitly and does not prevent the four core monitoring endpoints from working. An older CV API
-without `/zones` can still supply monitoring data; rebuild/restart CV to enable zone details.
+The read-only `GET /zones` endpoint supplies configured monitoring polygons in original-frame pixel
+coordinates, class filters and dwell/leave timers, including sources with no zones. Missing/stale
+zone data is marked explicitly and does not prevent the four core monitoring endpoints from working.
 Configuration changes still require editing the CV YAML file and restarting CV.
 
 Snapshots display loading/error states, time out after four seconds, and retry on the next poll.
@@ -74,9 +76,57 @@ The larger preview also has a manual retry button. Image errors are independent 
 This view uses periodically refreshed JPEG snapshots; continuous video playback is not included.
 Demo mode includes sample track IDs and zone configuration without making snapshot requests.
 
-Manual checks: select each camera, verify its details replace the previous camera, inspect zone
-coordinates/timers, disconnect a source and confirm old tracks disappear, and interrupt snapshot
-requests to verify image errors and retry independently of the JSON API.
+Manual checks: select each camera, verify foam percentage and update time follow the analyzer
+measurement, confirm missing values never appear as `0%`, inspect calibration/error states, and
+check that overflow/foreign-object events use the correct labels and alert filters. Also inspect
+zone coordinates/timers, disconnect a source, and interrupt snapshot requests to verify errors
+and retry independently of the JSON API.
+
+### Testing without a webcam
+
+The CV service can use its recorded sample video instead of a USB camera. In the
+[CV repository](../../aiot-stream-cv), download the sample assets and select regions from the video:
+
+```bash
+python scripts/download_assets.py
+python scripts/pick_roi.py --source data/vtest.avi --clean calib/clean.jpg
+```
+
+Run the CV service with a source configured to use `data/vtest.avi` to exercise the stream and
+authenticated API path. This video shows a generic outdoor scene, not a wastewater tank, so its
+foam percentage is not meaningful and overflow alerts are unlikely. Use the frontend's **Dữ liệu
+mẫu** toggle to verify the Vietnamese event labels, filters, and example foam/error states without
+relying on CV detections.
+
+### Frontend analyzer contract
+
+The frontend observation DTO places analyzer measurements under `analyzers`; `foam_coverage` is
+read only from there and is not part of the frontend's top-level observation shape. The frontend
+mock follows the same shape:
+
+```json
+{
+  "status": "ok",
+  "source_id": "cam01",
+  "analyzers": {
+    "foam_coverage": {
+      "status": "ok",
+      "foam_coverage_pct": 94.3,
+      "updated_at": "2026-11-30T10:00:00+07:00"
+    }
+  }
+}
+```
+
+Manual checks: verify a real nested foam measurement through the
+authenticated backend; verify calibration, analyzer error, and missing-measurement displays; confirm
+the update timestamp refreshes; and filter for both `foreign_object` and `overflow`.
+
+The CV contract documents one foam-coverage measurement and one overflow measurement per source.
+These remain scalar measurements; multiple event zones are represented by `/zones` and event
+`zone_id` values. If a camera must report independent analyzer readings for multiple tanks, agree
+on a keyed per-zone payload with CV first rather than converting the current fields to arrays in the
+frontend alone.
 
 ## Event history and evidence (P2)
 

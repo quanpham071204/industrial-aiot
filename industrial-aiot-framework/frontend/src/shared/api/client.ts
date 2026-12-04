@@ -157,25 +157,21 @@ function parseHealthSource(value: unknown): SourceHealth {
  */
 function parseObservation(sourceId: string, value: unknown): Observation {
   // Older CV services return null until the first inference result.
-  if (value === null) return { source_id: sourceId, status: "waiting" };
+  if (value === null) return { status: "waiting", source_id: sourceId };
   if (!isRecord(value)) throw new Error(`Invalid observation for source "${sourceId}".`);
   const status = requiredString(value.status, "status");
-  const foamCoverage = parseFoamCoverage(value.foam_coverage);
   const analyzers = parseAnalyzers(value.analyzers);
-  const analyzerFields = {
-    ...(foamCoverage ? { foam_coverage: foamCoverage } : {}),
-    ...(analyzers ? { analyzers } : {}),
-  };
+  const analyzerFields = analyzers ? { analyzers } : {};
   if (status === "waiting") {
-    return { source_id: requiredString(value.source_id, "source_id"), status, ...analyzerFields };
+    return { status, source_id: requiredString(value.source_id, "source_id"), ...analyzerFields };
   }
   if (status !== "ok" && status !== "error") {
     throw new Error(`Invalid observation status for source "${sourceId}".`);
   }
   if (status === "error") {
     return {
-      source_id: requiredString(value.source_id, "source_id"),
       status,
+      source_id: requiredString(value.source_id, "source_id"),
       measured_at: typeof value.measured_at === "string" ? value.measured_at : undefined,
       error: typeof value.error === "string" ? value.error : "Inference failed.",
       ...analyzerFields,
@@ -202,8 +198,8 @@ function parseObservation(sourceId: string, value: unknown): Observation {
       })
     : [];
   return {
-    source_id: requiredString(value.source_id, "source_id"),
     status,
+    source_id: requiredString(value.source_id, "source_id"),
     seq: typeof value.seq === "number" ? value.seq : undefined,
     measured_at: typeof value.measured_at === "string" ? value.measured_at : undefined,
     counts,
@@ -365,8 +361,12 @@ export async function fetchZones(signal?: AbortSignal): Promise<ZonesResponse> {
           const minDwell = requiredNumber(zone.min_dwell_s, "min_dwell_s");
           const lostTimeout = requiredNumber(zone.lost_timeout_s, "lost_timeout_s");
           if (minDwell < 0 || lostTimeout < 0) throw new Error("Invalid zone timing from /zones.");
+          if (zone.event_type !== undefined && zone.event_type !== "zone_intrusion" && zone.event_type !== "foreign_object") {
+            throw new Error("Invalid zone event type from /zones.");
+          }
           return {
             zone_id: requiredString(zone.zone_id, "zone_id"),
+            event_type: zone.event_type,
             polygon: zone.polygon.map((point): [number, number] => {
               if (!Array.isArray(point) || point.length !== 2) throw new Error("Invalid zone coordinate.");
               return [requiredNumber(point[0], "polygon.x"), requiredNumber(point[1], "polygon.y")];
