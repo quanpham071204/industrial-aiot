@@ -61,10 +61,13 @@ FPS, inference time, frame latency, received/dropped frames, reconnect count and
 Foam coverage is read only from `observation.analyzers.foam_coverage`. A percentage is shown only
 for an `ok` measurement with a value in the 0–100 range; missing or invalid values are not shown
 as `0%`. Calibration and analyzer errors are shown with their status, error text, and available
-update time. Overflow status and changed-area ratio are read from
-`observation.analyzers.overflow`. Currently, the `foreign_object` and `overflow` event types have
-Vietnamese labels and are included in the alert filter; the legacy `zone_intrusion` event remains
-available as “Xâm nhập vùng”.
+update time. The CV contract supports multiple tanks on one camera: each tank has its own scalar
+foam, overflow, and water-colour measurements, and a tank without an `overflow` key is not shown
+as either overflowing or clear. Legacy single-tank analyzer fields are normalized into the same
+frontend measurement model. Overflow events identify their tank; water-colour changes have their
+own label and details. Source lifecycle events remain part of the shared event stream but are
+grouped separately in the filter. The legacy `zone_intrusion` event remains “Xâm nhập vùng”;
+`foreign_object` is shown as “Dị vật”.
 
 The read-only `GET /zones` endpoint supplies configured monitoring polygons in original-frame pixel
 coordinates, class filters and dwell/leave timers, including sources with no zones. Missing/stale
@@ -76,11 +79,12 @@ The larger preview also has a manual retry button. Image errors are independent 
 This view uses periodically refreshed JPEG snapshots; continuous video playback is not included.
 Demo mode includes sample track IDs and zone configuration without making snapshot requests.
 
-Manual checks: select each camera, verify foam percentage and update time follow the analyzer
-measurement, confirm missing values never appear as `0%`, inspect calibration/error states, and
-check that overflow/foreign-object events use the correct labels and alert filters. Also inspect
-zone coordinates/timers, disconnect a source, and interrupt snapshot requests to verify errors
-and retry independently of the JSON API.
+Manual checks: select each camera and tank, verify per-tank foam percentage, water colour and
+timestamps, confirm missing values never appear as `0%`, and inspect calibration/error states.
+Check that a tank without an `overflow` measurement has no overflow status, and that overflow,
+foreign-object, water-colour, and source lifecycle events use the correct labels and filters.
+Also inspect zone coordinates/timers, disconnect a source, and interrupt snapshot requests to
+verify errors and retry independently of the JSON API.
 
 ### Testing without a webcam
 
@@ -118,15 +122,16 @@ mock follows the same shape:
 }
 ```
 
-Manual checks: verify a real nested foam measurement through the
-authenticated backend; verify calibration, analyzer error, and missing-measurement displays; confirm
-the update timestamp refreshes; and filter for both `foreign_object` and `overflow`.
+Manual checks: verify real nested foam and water-colour measurements through the authenticated
+backend; verify the legacy single-tank shape and the multi-tank array, including a tank with no
+overflow analyzer. Check calibration, analyzer error, and missing-measurement displays, update
+timestamps, and filters for `foreign_object`, `overflow`, and `water_colour_change`.
 
-The CV contract documents one foam-coverage measurement and one overflow measurement per source.
-These remain scalar measurements; multiple event zones are represented by `/zones` and event
-`zone_id` values. If a camera must report independent analyzer readings for multiple tanks, agree
-on a keyed per-zone payload with CV first rather than converting the current fields to arrays in the
-frontend alone.
+`Observation.tanks` is the normalized frontend shape for the CV contract's multi-tank readings
+(which may arrive under top-level `tanks` or `analyzers.tanks`). Measurements remain scalar per
+tank. Single-tank legacy fields such as top-level `foam_coverage` and `water_colour` are normalized
+under frontend `analyzers`; they are not exposed as top-level frontend observation fields. Optional
+analyzer keys indicate that the corresponding measurement is not configured, not a negative result.
 
 ## Event history and evidence (P2)
 

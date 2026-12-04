@@ -167,11 +167,12 @@ export default function MonitoringPage({
   const visibleEvents = useMemo(() => {
     return events.filter((event) => {
       if (filter === "all") return true;
-      if (filter === "alerts") 
+      if (filter === "alerts")
         return event.event_type === "zone_intrusion"
-        || event.event_type === "foreign_object" 
+        || event.event_type === "foreign_object"
         || event.event_type === "overflow"
-        || event.event_type === "source_offline";
+        || event.event_type === "source_offline"
+        || event.event_type === "water_colour_change";
       return event.event_type === filter;
     }).slice(0, 6);
   }, [events, filter]);
@@ -311,9 +312,12 @@ export default function MonitoringPage({
               <option value="zone_intrusion">Xâm nhập vùng</option>
               <option value="foreign_object">Dị vật</option>
               <option value="overflow">Tràn bể</option>
-              <option value="source_offline">Mất kết nối</option>
-              <option value="source_recovered">Đã kết nối lại</option>
-              <option value="source_ended">Nguồn đã kết thúc</option>
+              <option value="water_colour_change">Thay đổi màu nước</option>
+              <optgroup label="Trạng thái nguồn">
+                <option value="source_offline">Mất kết nối</option>
+                <option value="source_recovered">Đã kết nối lại</option>
+                <option value="source_ended">Nguồn đã kết thúc</option>
+              </optgroup>
             </select>
           </label>
         </div>

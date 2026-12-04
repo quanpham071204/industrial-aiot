@@ -1,8 +1,102 @@
 import { snapshotUrl } from "../../shared/api/client";
-import type { EndpointUpdatedAt, MonitoringData, Observation, SourceHealth } from "../../shared/api/types";
+import type { EndpointUpdatedAt, FoamCoverageMeasurement, MonitoringData, Observation, OverflowMeasurement, SourceHealth, TankMeasurement, WaterColourMeasurement } from "../../shared/api/types";
 import { formatDateTime } from "../events/eventPresentation";
 import SnapshotPreview from "./SnapshotPreview";
 import { sourceStatus } from "./monitoringStatus";
+
+function foamReading(foam?: FoamCoverageMeasurement, observationError?: string) {
+  const foamPct = foam?.foam_coverage_pct;
+  const label = foam?.status === "calibrating"
+    ? `Đang hiệu chuẩn${typeof foam.frames_left === "number" ? ` (còn ${foam.frames_left} khung)` : ""}`
+    : foam?.status === "error" || (!foam && observationError)
+      ? "Lỗi bộ phân tích"
+      : foam?.status === "ok" && typeof foamPct === "number" && foamPct >= 0 && foamPct <= 100
+        ? `${foamPct.toFixed(1)}%` : "Không rõ";
+  return {
+    label,
+    updatedAt: foam?.updated_at ? formatDateTime(foam.updated_at) : "—",
+    error: foam?.error ?? (!foam ? observationError : undefined),
+  };
+}
+
+function overflowReading(overflow?: OverflowMeasurement) {
+  if (!overflow) return null;
+  const ready = overflow.status === "ok" && typeof overflow.active === "boolean";
+  return {
+    label: overflow.status === "learning"
+      ? "Đang học nền"
+      : overflow.status === "error" ? "Lỗi bộ phân tích"
+        : ready ? overflow.active ? "Tràn bể" : "Không phát hiện tràn" : "Không rõ",
+    tone: overflow.status === "learning" ? "warning"
+      : overflow.status === "error" ? "danger"
+        : ready && overflow.active ? "danger" : "neutral",
+    changedPct: overflow.status === "ok" && typeof overflow.changed_ratio === "number"
+      && overflow.changed_ratio >= 0 && overflow.changed_ratio <= 1
+      ? `${(overflow.changed_ratio * 100).toFixed(1)}%` : "Không rõ",
+    error: overflow.error,
+  };
+}
+
+function waterColourDetails(waterColour?: WaterColourMeasurement) {
+  const colourLabels: Record<string, string> = {
+    black: "Đen",
+    grey: "Xám",
+    gray: "Xám",
+    brown: "Nâu",
+    yellow: "Vàng",
+    green: "Xanh lá",
+    blue: "Xanh dương",
+    red: "Đỏ",
+    white: "Trắng",
+  };
+  const label = !waterColour ? "Không rõ"
+    : waterColour.status === "no_water" ? "Chưa có nước"
+      : waterColour.status === "error" ? "Lỗi bộ phân tích"
+        : waterColour.colour_vi
+          ? `${waterColour.colour_vi.charAt(0).toLocaleUpperCase("vi-VN")}${waterColour.colour_vi.slice(1)}`
+          : waterColour.colour ? colourLabels[waterColour.colour.toLowerCase()] ?? waterColour.colour : "Không rõ";
+  return {
+    label,
+    updatedAt: waterColour?.updated_at ? formatDateTime(waterColour.updated_at) : "—",
+    lab: waterColour?.lab?.map((value) => value.toFixed(2)).join(", ") ?? "—",
+    hex: waterColour?.hex ?? "—",
+    error: waterColour?.error,
+  };
+}
+
+function TankAnalyzerCard({ tank, zones, observationError }: {
+  tank: TankMeasurement;
+  zones: string[];
+  observationError?: string;
+}) {
+  const foam = foamReading(tank.foam_coverage, observationError);
+  const overflow = overflowReading(tank.overflow);
+  const waterColour = waterColourDetails(tank.water_colour);
+  return (
+    <article className="tank-analyzer-card">
+      <h3>{tank.name ? `${tank.name} · ${tank.tank_id}` : tank.tank_id}</h3>
+      <dl className="tank-analyzer-values">
+        <div><dt>Bể</dt><dd>{zones.length ? zones.join(", ") : "Chưa cấu hình vùng"}</dd></div>
+        <div>
+          <dt>Độ phủ bọt</dt>
+          <dd>{foam.label}</dd>
+          {foam.error && <small className="camera-kpi-note">{foam.error}</small>}
+        </div>
+        <div><dt>Cập nhật độ phủ bọt</dt><dd>{foam.updatedAt}</dd></div>
+        <div><dt>Màu nước</dt><dd>{waterColour.label}</dd>{waterColour.error && <small className="camera-kpi-note">{waterColour.error}</small>}</div>
+        <div><dt>Cập nhật màu nước</dt><dd>{waterColour.updatedAt}</dd></div>
+        <div><dt>Giá trị Lab</dt><dd>{waterColour.lab}</dd></div>
+        <div><dt>Mã màu</dt><dd>{waterColour.hex}</dd></div>
+        {overflow && (
+          <>
+            <div><dt>Cảnh báo tràn bể</dt><dd><span className={`event-badge ${overflow.tone}`}>{overflow.label}</span>{overflow.error && <small className="camera-kpi-note">{overflow.error}</small>}</dd></div>
+            <div><dt>Tỉ lệ thay đổi</dt><dd>{overflow.changedPct}</dd></div>
+          </>
+        )}
+      </dl>
+    </article>
+  );
+}
 
 interface SourceDetailsProps {
   source: SourceHealth;
@@ -31,32 +125,17 @@ export default function SourceDetails({ source, observation, data, updatedAt, no
   const showHealth = (value: number) => healthStale ? "—" : value.toLocaleString("vi-VN");
   const analyzers = !healthStale && !observationsStale ? observation?.analyzers : undefined;
   const foamCoverage = source.healthy ? analyzers?.foam_coverage : undefined;
-  const foamPct = foamCoverage?.foam_coverage_pct;
-  const foamPctValid = source.healthy && foamCoverage?.status === "ok"
-    && typeof foamPct === "number" && foamPct >= 0 && foamPct <= 100;
-  const foamLabel = foamCoverage?.status === "calibrating"
-    ? "Đang hiệu chuẩn"
-    : foamCoverage?.status === "error" || (!foamCoverage && observation?.status === "error")
-      ? "Lỗi bộ phân tích"
-      : foamPctValid ? `${foamPct.toFixed(1)}%` : "Không rõ";
-  const foamError = foamCoverage?.error ?? (!foamCoverage && observation?.status === "error" ? observation.error : undefined);
+  const foam = foamReading(foamCoverage, observation?.status === "error" ? observation.error : undefined);
   const overflow = source.healthy ? analyzers?.overflow : undefined;
+  const waterColour = source.healthy ? analyzers?.water_colour : undefined;
+  const waterColourDisplay = waterColourDetails(waterColour);
+  const tanks = source.healthy ? observation?.tanks : undefined;
+  const overflowDisplay = overflowReading(overflow);
   const zoneIds = Array.from(new Set([
     ...(zoneConfig?.zones.map((zone) => zone.zone_id) ?? []),
     ...tracks.flatMap((track) => track.zones),
-    ...(overflow ? [overflow.zone_id || "undefined_1"] : []),
+    ...(overflow?.zone_id ? [overflow.zone_id] : []),
   ]));
-  const overflowReady = overflow?.status === "ok" && typeof overflow.active === "boolean";
-  const overflowLabel = overflow?.status === "learning"
-    ? "Đang học nền"
-    : overflowReady ? overflow.active ? "Tràn bể" : "Không phát hiện tràn" : "Không rõ";
-  const overflowTone = overflow?.status === "learning" ? "warning"
-    : overflowReady && overflow.active ? "danger" : "neutral";
-  const changedPct = overflow?.status === "ok"
-    && typeof overflow.changed_ratio === "number"
-    && overflow.changed_ratio >= 0 && overflow.changed_ratio <= 1
-    ? `${(overflow.changed_ratio * 100).toFixed(1)}%`
-    : null;
 
   return (
     <section className="panel camera-detail-panel" aria-label={`Chi tiết camera ${source.source_id}`}>
@@ -85,29 +164,46 @@ export default function SourceDetails({ source, observation, data, updatedAt, no
               <div><dt>Độ trễ khung hình</dt><dd>{validObservation && observation?.latency_ms !== undefined ? `${observation.latency_ms.toFixed(0)} ms` : "—"}</dd></div>
               <div><dt>Độ trễ p95</dt><dd>{!metricsStale && metrics?.latency_ms.p95 != null ? `${metrics.latency_ms.p95.toFixed(0)} ms` : "—"}</dd></div>
             </dl>
-            <dl className="camera-kpi-row camera-kpi-row-five">
-              <div>
-                <dt>Bể</dt>
-                <dd className="camera-kpi-zones">
-                  {zoneIds.length ? zoneIds.map((zoneId) => <span className="camera-kpi-zone" key={zoneId}>{zoneId}</span>) : "Chưa cấu hình vùng"}
-                </dd>
-              </div>
-              <div><dt>Cảnh báo tràn bể</dt><dd><span className={`event-badge ${overflowTone}`}>{overflowLabel}</span></dd></div>
-              <div><dt>Tỉ lệ thay đổi</dt><dd>{changedPct ?? "Không rõ"}</dd></div>
-              <div>
-                <dt>Độ phủ bọt</dt>
-                <dd>{foamLabel}</dd>
-                {foamCoverage?.status === "calibrating" && typeof foamCoverage.frames_left === "number" && (
-                  <small className="camera-kpi-note">Còn {foamCoverage.frames_left} khung hình</small>
-                )}
-                {foamError && <small className="camera-kpi-note">{foamError}</small>}
-              </div>
-              <div>
-                <dt>Cập nhật độ phủ bọt</dt>
-                <dd>{foamCoverage?.updated_at
-                  ? formatDateTime(foamCoverage.updated_at) : "—"}</dd>
-              </div>
-            </dl>
+            {tanks ? (
+              tanks.length ? (
+                <div className="tank-analyzer-list">
+                  {tanks.map((tank) => {
+                    const tankZones = Array.from(new Set([
+                      ...(zoneConfig?.zones.filter((zone) => zone.tank_id === tank.tank_id).map((zone) => zone.zone_id) ?? []),
+                      ...(tank.overflow?.zone_id ? [tank.overflow.zone_id] : []),
+                    ]));
+                    return <TankAnalyzerCard key={tank.tank_id} tank={tank} zones={tankZones}
+                      observationError={observation?.status === "error" ? observation.error : undefined} />;
+                  })}
+                </div>
+              ) : <p className="detail-empty">Camera chưa khai báo bể theo dõi.</p>
+            ) : (
+              <dl className="camera-kpi-row camera-kpi-row-six">
+                <div>
+                  <dt>Bể</dt>
+                  <dd className="camera-kpi-zones">
+                    {zoneIds.length ? zoneIds.map((zoneId) => <span className="camera-kpi-zone" key={zoneId}>{zoneId}</span>) : "Chưa cấu hình vùng"}
+                  </dd>
+                </div>
+                {overflowDisplay ? (
+                  <>
+                    <div><dt>Cảnh báo tràn bể</dt><dd><span className={`event-badge ${overflowDisplay.tone}`}>{overflowDisplay.label}</span></dd></div>
+                    <div><dt>Tỉ lệ thay đổi</dt><dd>{overflowDisplay.changedPct}</dd></div>
+                  </>
+                ) : <div><dt>Cảnh báo tràn bể</dt><dd>Không rõ</dd></div>}
+                <div>
+                  <dt>Độ phủ bọt</dt>
+                  <dd>{foam.label}</dd>
+                  {foam.error && <small className="camera-kpi-note">{foam.error}</small>}
+                </div>
+                <div><dt>Cập nhật độ phủ bọt</dt><dd>{foam.updatedAt}</dd></div>
+                <div>
+                  <dt>Màu nước</dt>
+                  <dd>{waterColourDisplay.label}</dd>
+                  {waterColourDisplay.updatedAt !== "—" && <small className="camera-kpi-note">Cập nhật {waterColourDisplay.updatedAt}</small>}
+                </div>
+              </dl>
+            )}
           </div>
           {source.last_error && <div className="notice notice-error">Camera: {source.last_error}</div>}
           {observation?.status === "error" && <div className="notice notice-error">AI: {observation.error}</div>}
